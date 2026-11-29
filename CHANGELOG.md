@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ## [Unreleased]
 
+### Changed
+
+- Spotify sync carries on matching by itself while the app is open. When Spotify asks the app to wait, it waits that
+  long plus a few seconds, shows a countdown, and matches again, so a big library no longer needs a click every time.
+  It only previews: **Sync playlists** is still yours to press. Cancel stops the waiting.
+
 ## [0.1.5] - 2026-11-29
 
 ### Changed

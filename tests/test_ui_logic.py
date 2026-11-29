@@ -483,3 +483,46 @@ def test_the_posts_area_shows_where_you_are_in_both_themes(app):
         assert t.scroll.grab().toImage().pixelColor(*edge) == QColor(theme.P.link), mode
         t.close()
     theme.apply(app, "dark", theme.DEFAULT_ACCENT)
+
+
+# ------------------------------------------------ matching carries on by itself
+def test_matching_carries_on_by_itself_as_a_preview_and_cancel_stops_it(app, tmp_path):
+    from djtoolkit.settings import Settings
+    from djtoolkit.spotify import engine
+    from djtoolkit.ui.sync_tab import RESUME_AFTER_LIMIT_S, SyncTab
+
+    t = SyncTab(Settings())
+    t.s.music_root = str(tmp_path)
+    started = []
+    t._start = lambda dry_run, resumed=False: started.append((dry_run, resumed))
+
+    t._finished(
+        engine.SyncSummary(tracks=10, matched=4, deferred=6, incomplete=True), dry_run=False
+    )  # the user pressed Sync
+    assert t._resume_timer.isActive()
+    assert "Matching again in" in t.run_status.text() and "6 left" in t.run_status.text()
+    assert not t.sync_btn.isEnabled()  # never starts a sync, and doesn't unlock one
+    assert not t.cancel_btn.isHidden() and t.cancel_btn.isEnabled()
+
+    t._resume_left = RESUME_AFTER_LIMIT_S
+    for _ in range(RESUME_AFTER_LIMIT_S):
+        t._resume_tick()
+    assert started == [(True, True)]  # a preview, never a sync
+    assert not t._resume_timer.isActive()
+
+    t._finished(engine.SyncSummary(tracks=10, matched=4, deferred=6, incomplete=True), dry_run=True)
+    t._cancel()
+    assert not t._resume_timer.isActive() and "Stopped" in t.run_status.text()
+    assert t.cancel_btn.isHidden()
+
+
+def test_a_pause_from_spotify_waits_that_long_and_carries_on(app):
+    from djtoolkit.settings import Settings
+    from djtoolkit.spotify import engine
+    from djtoolkit.ui.sync_tab import SyncTab, clock
+
+    t = SyncTab(Settings())
+    t._finished(engine.SyncSummary(rate_limited_hours=2.0, retry_after_s=7203), dry_run=True)
+    assert t._resume_left == 7203 and "2:00:03" in t.run_status.text()
+    t._cancel()
+    assert clock(65) == "1:05" and clock(3725) == "1:02:05"

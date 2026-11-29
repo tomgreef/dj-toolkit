@@ -6,6 +6,27 @@ Format: what was asked → what we did → why → what is still open.
 
 ---
 
+## 2026-11-29: Waiting for Spotify, and matching that carries on by itself
+
+**Owner request.** After a run stopped with most tracks "deferred", the owner was blocked and had to come back and
+press Preview again and again. Asked for #176 (keep matching while the app is open) and #177 (use what Spotify's
+answers say, with head room: wait what `Retry-After` says plus 3 seconds).
+
+**What we did.** A `429` now waits `Retry-After` plus 3 seconds (it was plus 1), reads the header as seconds or as a
+date, falls back to 2 seconds when it is missing, tells the user the wait, and can be cancelled while waiting. A long
+pause (over 2 minutes) still stops the run, and the page now counts down and matches again by itself when it is over.
+When only the per-run search limit stopped matching, it matches again after 5 minutes. Matching again is always a
+**preview**: it never starts a sync, even if the run began with *Sync playlists*, and it never unlocks one.
+
+**Why.** Nothing in Spotify's documentation gives a daily search count; the limit is a rolling 30-second window per
+app, so "daily quota" in our messages was a guess and is gone.
+
+**Still open.** #177's measuring: the right default for *Spotify searches per run* and the pace, from a real run (the
+owner's). The 5-minute pause between batches is a first guess. A pause Spotify asked for isn't remembered if the app
+is closed and opened again.
+
+---
+
 ## 2026-11-01: Keep the copyleft software in the downloads, and say so inside them
 
 **Owner request.** "78 can't you do this?": decide #78 (the licences of what the downloads contain) instead of leaving

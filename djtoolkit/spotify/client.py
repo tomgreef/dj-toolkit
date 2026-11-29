@@ -6,6 +6,8 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -15,7 +17,31 @@ from ..settings import app_dir
 from .types import SpotifyTrack
 
 API = "https://api.spotify.com/v1"
-MAX_BACKOFF_S = 120  # a longer Retry-After means the daily quota is hit: abort, don't sleep
+MAX_BACKOFF_S = 120  # a longer Retry-After is a long pause from Spotify: stop and report it, don't sleep
+RETRY_MARGIN_S = 3  # wait this much longer than Spotify asks, so we never come back a moment too early
+DEFAULT_RETRY_S = 2  # when Spotify sends no usable Retry-After
+
+
+def parse_retry_after(value: str | None, now: datetime | None = None) -> int:
+    """Seconds Spotify asks us to wait. HTTP allows a number of seconds or a date; a missing or odd value is a default."""
+    if value is None or not value.strip():
+        return DEFAULT_RETRY_S
+    value = value.strip()
+    try:
+        return max(0, int(float(value)))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return DEFAULT_RETRY_S
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0, int((when - (now or datetime.now(UTC))).total_seconds()))
+
+
+class Cancelled(Exception):
+    """The user cancelled, even while waiting for Spotify."""
 
 
 class RateLimitError(Exception):
@@ -41,16 +67,19 @@ class SpotifyClient:
         request_interval_ms: int = 334,
         cache_file: Path | None = None,
         notify: Callable[[str], None] | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        cancelled: Callable[[], bool] = lambda: False,
     ):
         self._token = token
         self._interval = request_interval_ms / 1000.0
         self._cache_file = cache_file or (app_dir() / "search-cache.json")
         self._notify = notify or (lambda _m: None)
+        self._sleep = sleep
+        self._cancelled = cancelled
         self._session = requests.Session()
         self._lock = threading.Lock()
         self._next_slot = 0.0
         self._budget = float("inf")
-        self._throttle_notified = False
         self._cache: dict[str, list[SpotifyTrack]] = {}
         self._cache_dirty = False
         self._load_cache()
@@ -87,6 +116,18 @@ class SpotifyClient:
         self._budget = n
 
     # -------------------------------------------------------------- request
+    def _wait(self, seconds: float) -> None:
+        """Sleep in short steps so Cancel works while we wait for Spotify."""
+        left = float(seconds)
+        while left > 0:
+            if self._cancelled():
+                raise Cancelled()
+            step = min(0.5, left)
+            self._sleep(step)
+            left -= step
+        if self._cancelled():
+            raise Cancelled()
+
     def _wait_turn(self) -> None:
         """Space request starts apart across all worker threads."""
         with self._lock:
@@ -109,14 +150,13 @@ class SpotifyClient:
                     continue
                 raise RuntimeError(f"Request timed out after retries: {path}") from None
             if resp.status_code == 429:
-                retry = int(float(resp.headers.get("Retry-After", "2")))
+                retry = parse_retry_after(resp.headers.get("Retry-After"))
                 if retry > MAX_BACKOFF_S:
                     self.save_cache()
-                    raise RateLimitError(retry)
-                if not self._throttle_notified:
-                    self._notify(f"Rate-limited by Spotify; backing off ~{retry}s (this is normal).")
-                    self._throttle_notified = True
-                time.sleep(retry + 1)
+                    raise RateLimitError(retry + RETRY_MARGIN_S)
+                wait = retry + RETRY_MARGIN_S
+                self._notify(f"Spotify asked us to wait {retry} seconds. Continuing in {wait}.")
+                self._wait(wait)
                 continue
             if resp.status_code == 401:
                 raise AuthError("Spotify rejected the login. Link Spotify again, then retry.")
