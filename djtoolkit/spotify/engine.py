@@ -102,12 +102,22 @@ def run_sync(
     check()
 
     token = auth.get_access_token(settings, log, cancelled)
-    client = SpotifyClient(token, settings.request_interval_ms, notify=log, cancelled=cancelled)
+    client = SpotifyClient(
+        token,
+        settings.request_interval_ms,
+        settings.search_interval_ms,
+        notify=log,
+        cancelled=cancelled,
+    )
     limit = settings.search_limit
     client.set_search_budget(limit if limit > 0 else float("inf"))
     me = client.me()
     if limit > 0:
         log(f"Search budget: {limit} fresh lookups this run (cached tracks are free).")
+    if settings.search_interval_ms > 0:
+        log(
+            f"Searching one track every {settings.search_interval_ms / 1000:g} seconds, so Spotify never needs to slow us down."
+        )
     log(f"Matching against the Spotify catalog… ({client.cache_size} searches cached)")
 
     done = 0

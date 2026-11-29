@@ -88,3 +88,18 @@ def test_cancel_works_while_waiting_for_spotify(tmp_path):
     with pytest.raises(Cancelled):
         client.me()
     assert sum(slept) < 5
+
+
+def test_fresh_searches_go_out_one_every_five_seconds_and_cached_ones_are_free(tmp_path):
+    slept: list[float] = []
+    client = SpotifyClient(
+        "token", request_interval_ms=0, search_interval_ms=5000, cache_file=tmp_path / "c.json", sleep=slept.append
+    )
+    body = {"tracks": {"items": []}}
+    client._session = FakeSession(*[FakeResponse(200, body=body) for _ in range(3)])
+    client.search_track("one")
+    assert sum(slept) == 0  # the first goes straight away
+    client.search_track("two")
+    client.search_track("two")  # remembered: no wait, no request
+    client.search_track("three")
+    assert sum(slept) > 8  # two more fresh searches, about 5 seconds apart (real time barely moved)

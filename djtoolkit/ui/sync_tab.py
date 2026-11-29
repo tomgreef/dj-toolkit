@@ -42,7 +42,7 @@ from .workers import SyncWorker
 SP = theme.SP
 
 
-RESUME_AFTER_LIMIT_S = 300  # pause between batches when only this run's search limit stopped matching
+RESUME_AFTER_LIMIT_S = 10  # pause between batches when only this run's search limit stopped matching
 RESUME_MARGIN_S = 3  # after a pause Spotify asked for, wait this much longer
 
 

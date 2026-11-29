@@ -15,14 +15,14 @@ answers say, with head room: wait what `Retry-After` says plus 3 seconds).
 **What we did.** A `429` now waits `Retry-After` plus 3 seconds (it was plus 1), reads the header as seconds or as a
 date, falls back to 2 seconds when it is missing, tells the user the wait, and can be cancelled while waiting. A long
 pause (over 2 minutes) still stops the run, and the page now counts down and matches again by itself when it is over.
-When only the per-run search limit stopped matching, it matches again after 5 minutes. Matching again is always a
+Fresh searches now go out one every 5 seconds (`search_interval_ms`), as a person's would, so a long run never reaches Spotify's limit; at that pace 1000 tracks take about 85 minutes. When only the per-run search limit stopped matching, it matches again after 10 seconds. Matching again is always a
 **preview**: it never starts a sync, even if the run began with *Sync playlists*, and it never unlocks one.
 
 **Why.** Nothing in Spotify's documentation gives a daily search count; the limit is a rolling 30-second window per
 app, so "daily quota" in our messages was a guess and is gone.
 
 **Still open.** #177's measuring: the right default for *Spotify searches per run* and the pace, from a real run (the
-owner's). The 5-minute pause between batches is a first guess. A pause Spotify asked for isn't remembered if the app
+owner's). The 5-second pace is the owner's first guess; the real limit is still to be measured. A pause Spotify asked for isn't remembered if the app
 is closed and opened again.
 
 ---

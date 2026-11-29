@@ -50,6 +50,7 @@ class Settings:
     callback_port: int = 8888
     ignore_genres: str = ""  # comma-separated, case-insensitive
     request_interval_ms: int = 334
+    search_interval_ms: int = 5000  # one fresh Spotify search every 5 seconds: slow enough to never hit the limit
     search_limit: int = 150  # fresh Spotify lookups per run; 0 = unlimited
 
     # --- App ---

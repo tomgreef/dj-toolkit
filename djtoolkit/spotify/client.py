@@ -65,6 +65,7 @@ class SpotifyClient:
         self,
         token: str,
         request_interval_ms: int = 334,
+        search_interval_ms: int = 0,
         cache_file: Path | None = None,
         notify: Callable[[str], None] | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -72,6 +73,8 @@ class SpotifyClient:
     ):
         self._token = token
         self._interval = request_interval_ms / 1000.0
+        self._search_interval = search_interval_ms / 1000.0  # fresh searches go out slowly, like a person's would
+        self._next_search = 0.0
         self._cache_file = cache_file or (app_dir() / "search-cache.json")
         self._notify = notify or (lambda _m: None)
         self._sleep = sleep
@@ -137,6 +140,17 @@ class SpotifyClient:
         if wait:
             time.sleep(wait)
 
+    def _wait_search_turn(self) -> None:
+        """Space fresh searches apart across all worker threads, in steps so Cancel works while we wait."""
+        if self._search_interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            wait = max(0.0, self._next_search - now)
+            self._next_search = max(now, self._next_search) + self._search_interval
+        if wait:
+            self._wait(wait)
+
     def _req(self, method: str, path: str, **kw):
         url = path if path.startswith("http") else f"{API}{path}"
         headers = {"Authorization": f"Bearer {self._token}"}
@@ -181,6 +195,7 @@ class SpotifyClient:
             if self._budget <= 0:
                 raise BudgetExhaustedError()
             self._budget -= 1  # reserve the slot before the network call
+        self._wait_search_turn()
         data = self._req("GET", f"/search?type=track&limit=10&q={quote(query)}")
         results = [
             SpotifyTrack(t["uri"], t["name"], [a["name"] for a in t["artists"]]) for t in data["tracks"]["items"]

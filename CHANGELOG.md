@@ -10,6 +10,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 - Spotify sync carries on matching by itself while the app is open. When Spotify asks the app to wait, it waits that
   long plus a few seconds, shows a countdown, and matches again, so a big library no longer needs a click every time.
   It only previews: **Sync playlists** is still yours to press. Cancel stops the waiting.
+- Spotify sync now searches one new track every 5 seconds, the way a person would, so a long run doesn't run into
+  Spotify's limit. A library of 1000 new tracks takes about 85 minutes; tracks matched before are free.
 
 ## [0.1.5] - 2026-11-29
 
