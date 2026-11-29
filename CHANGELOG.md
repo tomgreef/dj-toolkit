@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-29
+
+### Changed
+
+- The software from other people inside the app is updated to newer versions, including the parts that analyse the
+  tempo of a track. Nothing in how you use the app changes.
+
 ## [0.1.4] - 2026-11-15
 
 ### Changed
