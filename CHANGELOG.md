@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-04
+
 ### Changed
 
 - Spotify sync carries on matching by itself while the app is open. When Spotify asks the app to wait, it waits that
@@ -12,6 +14,7 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
   It only previews: **Sync playlists** is still yours to press. Cancel stops the waiting.
 - Spotify sync now searches one new track every 5 seconds, the way a person would, so a long run doesn't run into
   Spotify's limit. A library of 1000 new tracks takes about 85 minutes; tracks matched before are free.
+- The software from other people inside the app is updated to newer versions.
 
 ## [0.1.5] - 2026-11-29
 
