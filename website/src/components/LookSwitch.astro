@@ -2,11 +2,12 @@
 // Booth / Daylight, the same switch as the app's sidebar. Every copy on the page stays in step.
 interface Props {
   label?: string;
+  wide?: boolean; // full width, with the words kept on a phone (used in the menu)
 }
-const { label = "Look" } = Astro.props;
+const { label = "Look", wide = false } = Astro.props;
 ---
 
-<div class="switch" role="group" aria-label={label}>
+<div class:list={["switch", { wide }]} role="group" aria-label={label}>
   <button type="button" data-look="dark" aria-pressed="false" title="Booth: dark and calm, for clubs and late-night prep">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
     <span class="label">Booth</span>
@@ -67,6 +68,25 @@ const { label = "Look" } = Astro.props;
     }
     button {
       padding: 0 11px;
+    }
+  }
+  .wide {
+    display: flex;
+  }
+  .wide button {
+    flex: 1;
+    justify-content: center;
+  }
+  @media (max-width: 560px) {
+    .wide .label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+    .wide button {
+      padding: 0 12px;
     }
   }
   svg {
