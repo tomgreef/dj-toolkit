@@ -220,6 +220,58 @@ def test_a_bad_remembered_page_falls_back_to_the_first(app):
     w.close()
 
 
+def test_hidden_pages_and_empty_group_headers_are_hidden(app):
+    from PySide6.QtWidgets import QLabel
+
+    from djtoolkit.settings import Settings
+    from djtoolkit.ui.main_window import MainWindow
+
+    s = Settings()
+    s.visible_pages = ["acapella", "requests"]
+    s.save()
+
+    w = MainWindow()
+    w.show()
+    app.processEvents()
+
+    # Only Acapella (0) and Requests (3) buttons are visible
+    assert w._nav.button(0).isVisible()
+    assert not w._nav.button(1).isVisible()
+    assert not w._nav.button(2).isVisible()
+    assert w._nav.button(3).isVisible()
+
+    # "Learn" header has no visible pages, so it hides; "Prep" and "Community" stay visible
+    headers = {lab.text(): lab for lab in w.findChildren(QLabel) if lab.objectName() == "navgroup"}
+    assert headers["Prep"].isVisible()
+    assert not headers["Learn"].isVisible()
+    assert headers["Community"].isVisible()
+    w.close()
+
+
+def test_hidden_saved_page_falls_back_and_shortcuts_ignore_hidden_pages(app):
+    from djtoolkit.settings import Settings
+    from djtoolkit.ui.main_window import MainWindow
+
+    s = Settings()
+    s.visible_pages = ["spotify", "requests"]
+    s.last_page = 0  # Acapella is hidden -> should fall back to Spotify (index 1)
+    s.save()
+
+    w = MainWindow()
+    assert w.stack.currentIndex() == 1 and w._nav.button(1).isChecked()
+
+    # Trying to navigate to hidden page 0 or 2 does nothing
+    w.go(0)
+    assert w.stack.currentIndex() == 1
+    w.go(2)
+    assert w.stack.currentIndex() == 1
+
+    # Navigating to visible page 3 (Requests) still uses its fixed index
+    w.go(3)
+    assert w.stack.currentIndex() == 3 and w._nav.button(3).isChecked()
+    w.close()
+
+
 def test_modes_are_named_for_where_they_are_used(app):
     from djtoolkit.ui.main_window import MODE_TIPS, MainWindow
 

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..settings import Settings
+from ..settings import ALL_PAGE_KEYS, Settings
 from . import theme
 from .acapella_tab import AcapellaTab
 from .requests_tab import RequestsTab
@@ -70,17 +70,27 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self._nav = QButtonGroup(self)
         self._nav.setExclusive(True)
+        self._page_keys: list[str] = []
+        self._group_entries: list[tuple[QLabel, list[str]]] = []
+
         pages = [
-            ("Prep", [("Acapella prep", "waveform", self.acapella), ("Spotify sync", "playlist", self.sync)]),
-            ("Learn", [("Tutorials", "book", self.tutorials)]),
-            ("Community", [("Requests", "upvote", self.requests)]),
+            (
+                "Prep",
+                [
+                    ("acapella", "Acapella prep", "waveform", self.acapella),
+                    ("spotify", "Spotify sync", "playlist", self.sync),
+                ],
+            ),
+            ("Learn", [("tutorials", "Tutorials", "book", self.tutorials)]),
+            ("Community", [("requests", "Requests", "upvote", self.requests)]),
         ]
         index = 0
         for group, items in pages:
             lab = QLabel(group)
             lab.setObjectName("navgroup")
             sl.addWidget(lab)
-            for label, icon_name, page in items:
+            group_keys: list[str] = []
+            for key, label, icon_name, page in items:
                 b = QPushButton(label)
                 b.setObjectName("nav")
                 b.setCheckable(True)
@@ -91,7 +101,10 @@ class MainWindow(QMainWindow):
                 sl.addWidget(b)
                 self.stack.addWidget(page)
                 QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self, activated=lambda i=index: self.go(i))
+                self._page_keys.append(key)
+                group_keys.append(key)
                 index += 1
+            self._group_entries.append((lab, group_keys))
         self._nav.idClicked.connect(self.go)
 
         sl.addStretch(1)
@@ -125,15 +138,50 @@ class MainWindow(QMainWindow):
         # never narrower than the widest page needs: sidebar + canvas margins + content + a scrollbar
         need = 224 + 2 * SP["xl"] + max(self.acapella.min_content_width(), 600) + 24
         self.setMinimumWidth(max(1000, need))
+        self.apply_visible_pages(save=False)
         self._restore_state()
         root.setFocus()  # no focus ring on launch; Tab reveals it
 
+    # --------------------------------------------------- page visibility
+    def _visible_set(self) -> set[str]:
+        valid = [k for k in self.settings.visible_pages if k in ALL_PAGE_KEYS]
+        if not valid:
+            valid = list(ALL_PAGE_KEYS)
+            self.settings.visible_pages = valid
+        return set(valid)
+
+    def _first_visible_index(self) -> int:
+        visible = self._visible_set()
+        for idx, key in enumerate(self._page_keys):
+            if key in visible:
+                return idx
+        return 0
+
+    def is_page_visible(self, index: int) -> bool:
+        if not (0 <= index < len(self._page_keys)):
+            return False
+        return self._page_keys[index] in self._visible_set()
+
+    def apply_visible_pages(self, save: bool = True) -> None:
+        """Show only selected sidebar pages and hide group headers with no visible items."""
+        visible = self._visible_set()
+        for idx, key in enumerate(self._page_keys):
+            btn = self._nav.button(idx)
+            if btn is not None:
+                btn.setVisible(key in visible)
+        for label, group_keys in self._group_entries:
+            label.setVisible(any(k in visible for k in group_keys))
+        if not self.is_page_visible(self.stack.currentIndex()):
+            self.go(self._first_visible_index(), save=save)
+        elif save:
+            self.settings.save()
+
     # --------------------------------------------------- remembered state
     def _restore_state(self) -> None:
-        """Open where you left off: same window size and place, same page."""
+        """Open where you left off: same window size and place, same visible page."""
         if self.settings.window:
             self.restoreGeometry(QByteArray.fromBase64(self.settings.window.encode()))
-        page = self.settings.last_page if 0 <= self.settings.last_page < self.stack.count() else 0
+        page = self.settings.last_page if self.is_page_visible(self.settings.last_page) else self._first_visible_index()
         self.go(page, save=False)
 
     def closeEvent(self, event):  # noqa: N802
@@ -144,6 +192,8 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     def go(self, i: int, save: bool = True) -> None:
+        if not self.is_page_visible(i):
+            return
         self._nav.button(i).setChecked(True)
         self.stack.setCurrentIndex(i)
         if save and self.settings.last_page != i:

@@ -88,3 +88,20 @@ def test_the_app_folder_follows_the_system(monkeypatch, tmp_path):
     assert settings.app_dir() == tmp_path / "Roaming" / "DJToolkit"
     monkeypatch.setattr(sys, "platform", "darwin")
     assert settings.app_dir() == tmp_path / "Library" / "Application Support" / "DJToolkit"
+
+
+def test_visible_pages_roundtrip_and_validation(tmp_path, monkeypatch):
+    monkeypatch.setenv("DJTOOLKIT_HOME", str(tmp_path))
+    assert Settings.load().visible_pages == ["acapella", "spotify", "tutorials", "requests"]
+
+    s = Settings()
+    s.visible_pages = ["acapella", "tutorials"]
+    s.save()
+    assert Settings.load().visible_pages == ["acapella", "tutorials"]
+
+    # Unknown keys, duplicates, and empty lists fall back safely
+    (tmp_path / "settings.json").write_text('{"visible_pages": ["unknown", "tutorials", "tutorials"]}', "utf8")
+    assert Settings.load().visible_pages == ["tutorials"]
+
+    (tmp_path / "settings.json").write_text('{"visible_pages": []}', "utf8")
+    assert Settings.load().visible_pages == ["acapella", "spotify", "tutorials", "requests"]

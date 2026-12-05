@@ -8,6 +8,8 @@ import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+ALL_PAGE_KEYS = ["acapella", "spotify", "tutorials", "requests"]
+
 
 def nearest_existing_dir(path: str | Path | None) -> str:
     """The folder to open a dialog in: `path` if it still exists, else its closest existing parent,
@@ -59,7 +61,8 @@ class Settings:
     last_page: int = 0
     last_tutorial: str = ""
     window: str = ""  # base64 Qt geometry
-
+    visible_pages: list[str] = field(default_factory=lambda: ["acapella", "spotify", "tutorials", "requests"])
+    first_run: bool = field(default=False, repr=False)
     # --- Remembered locations (each file dialog reopens where you left off) ---
     acapella_dir: str = ""
     sample_dir: str = ""
@@ -120,11 +123,21 @@ class Settings:
     @classmethod
     def load(cls) -> Settings:
         s = cls()
+        path = cls.path()
+        if not path.is_file():
+            s.first_run = True
+            return s
+
         try:
-            raw = json.loads(cls.path().read_text("utf8"))
+            raw = json.loads(path.read_text("utf8"))
         except (OSError, ValueError):
             return s
-        known = {f.name for f in fields(cls)}
+
+        if not raw:
+            s.first_run = True
+            return s
+
+        known = {f.name for f in fields(cls) if f.name != "first_run"}
         for k, v in raw.items():
             if k in known:
                 setattr(s, k, v)
@@ -132,10 +145,20 @@ class Settings:
         # Fallback to 8888 if the loaded port is not an integer or out of range
         if not isinstance(s.callback_port, int) or not (1024 <= s.callback_port <= 65535):
             s.callback_port = 8888
+
+        # Validate visible_pages: must be non-empty list of unique known keys
+        if isinstance(s.visible_pages, list):
+            seen = set()
+            valid = [k for k in s.visible_pages if k in ALL_PAGE_KEYS and not (k in seen or seen.add(k))]
+            s.visible_pages = valid if valid else list(ALL_PAGE_KEYS)
+        else:
+            s.visible_pages = list(ALL_PAGE_KEYS)
+
         return s
 
     def save(self) -> None:
-        self.path().write_text(json.dumps(asdict(self), indent=2), "utf8")
+        data = {k: v for k, v in asdict(self).items() if k != "first_run"}
+        self.path().write_text(json.dumps(data, indent=2), "utf8")
 
     def import_dotenv(self, env_path: Path) -> list[str]:
         """Import values from the old spotify-genre-sync .env. Returns keys imported."""
