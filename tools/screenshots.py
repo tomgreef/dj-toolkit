@@ -20,6 +20,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ["DJTOOLKIT_HOME"] = tempfile.mkdtemp(prefix="djtoolkit-screens-")  # before djtoolkit reads any settings
@@ -28,12 +30,12 @@ import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 from PySide6.QtCore import QSize, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from djtoolkit.audio import core  # noqa: E402
 from djtoolkit.feedback import Idea  # noqa: E402
 from djtoolkit.ui import theme  # noqa: E402
 from djtoolkit.ui.main_window import MainWindow  # noqa: E402
+from djtoolkit.ui.page_selection_dialog import PageSelectionDialog  # noqa: E402
 
 SR = 44100
 BPM = 124.0
@@ -89,7 +91,7 @@ def settle(app: QApplication, rounds: int = 6) -> None:
         app.processEvents()
 
 
-def render(win: MainWindow, scale: int) -> QImage:
+def render(win: QWidget, scale: int) -> QImage:
     img = QImage(win.width() * scale, win.height() * scale, QImage.Format.Format_ARGB32_Premultiplied)
     img.setDevicePixelRatio(scale)
     img.fill(QColor(theme.P.bg))
@@ -177,6 +179,12 @@ def main() -> int:
                 save(render(win, 2), site / "screens" / f"{name}-{label}.webp", quality=80)
                 if (name, label) == ("acapella", "booth"):
                     save(social_card(win), site / "og.jpg", quality=86)
+        dlg = PageSelectionDialog(win.settings.visible_pages, win)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+        dlg.show()
+        settle(app)
+        save(render(dlg, 1), out / f"page-selection-{label}.png")
+        dlg.close()
     win.close()
     return 0
 
