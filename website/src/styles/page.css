@@ -358,7 +358,7 @@ html:not(.js) .menu {
 /* ------------------------------------------------------------- features */
 /* A short, plain overview under the hero: four lines, each linking to its section. */
 /* The first band under the hero picture: the picture overlaps its top, so it needs the extra padding. */
-.features-band {
+.band.features-band {
   margin-top: 0;
   padding-top: calc(var(--gap) + clamp(64px, 15vw, 240px));
   padding-bottom: calc(var(--gap) * 0.6);
