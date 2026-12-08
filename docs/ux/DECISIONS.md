@@ -6,6 +6,20 @@ Format: what was asked → what we did → why → what is still open.
 
 ---
 
+## 2026-12-08: Choosing which pages the sidebar shows, step one of three
+
+**Owner request.** A DJ who only wants acapellas shouldn't have to see everything else (#128). The owner approved
+gaurika-analyst's proposal on 2026-11-01, to be built in three pull requests.
+
+**What we did.** The first one: the choice is saved in `settings.json`, hidden pages and empty group headings leave the
+sidebar, and a hidden saved page falls back to the first one showing. Nothing on screen offers the choice yet.
+
+**Why.** Hiding is never deleting, at least one page always stays, and Ctrl+1 to Ctrl+4 keep their numbers, so a
+shortcut a DJ has learned never opens a different page.
+
+**Still open.** The **Choose pages…** button and its dialog, with pictures in Booth and Daylight, then the question on
+a new install only.
+
 ## 2026-11-29: Waiting for Spotify, and matching that carries on by itself
 
 **Owner request.** After a run stopped with most tracks "deferred", the owner was blocked and had to come back and
