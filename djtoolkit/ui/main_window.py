@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from ..settings import ALL_PAGE_KEYS, Settings
 from . import theme
 from .acapella_tab import AcapellaTab
+from .page_selection_dialog import PageSelectionDialog
 from .requests_tab import RequestsTab
 from .setup_guide import SetupGuide
 from .sync_tab import SyncTab
@@ -122,6 +123,14 @@ class MainWindow(QMainWindow):
         self.accents.changed.connect(self.set_accent)
         sl.addWidget(self.accents)
 
+        self.choose_pages_btn = QPushButton("Choose pages...")
+        self.choose_pages_btn.setObjectName("ghost")
+        self.choose_pages_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.choose_pages_btn.setToolTip("Choose which pages appear in the sidebar")
+        self.choose_pages_btn.setAccessibleName("Choose pages...")
+        self.choose_pages_btn.clicked.connect(self.open_page_selection)
+        sl.addWidget(self.choose_pages_btn)
+
         # ---- canvas
         canvas = QWidget()
         cl = QVBoxLayout(canvas)
@@ -219,3 +228,9 @@ class MainWindow(QMainWindow):
     def open_guide(self) -> None:
         SetupGuide(self.settings, self).exec()
         self.sync.refresh_connection()
+
+    def open_page_selection(self) -> None:
+        dlg = PageSelectionDialog(self.settings.visible_pages, self)
+        dlg.exec()
+        self.settings.visible_pages = dlg.selected_pages()
+        self.apply_visible_pages(save=True)

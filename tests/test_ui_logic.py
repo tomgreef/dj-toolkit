@@ -497,6 +497,81 @@ def test_the_preview_table_shows_where_you_are_in_both_themes(app):
     theme.apply(app, "dark", theme.DEFAULT_ACCENT)
 
 
+# ---------------------------------------------------------- page selection dialog
+def test_page_selection_dialog_keyboard_and_screen_reader(app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QAbstractButton
+
+    from djtoolkit.settings import ALL_PAGE_KEYS
+    from djtoolkit.ui.page_selection_dialog import PageSelectionDialog
+
+    dlg = PageSelectionDialog(["acapella", "spotify"])
+    dlg.show()
+    app.processEvents()
+
+    # Every checkbox and action button in the Tab chain has a spoken name
+    stops, seen, w = [], set(), dlg._checks["acapella"]
+    while w is not None and id(w) not in seen:
+        seen.add(id(w))
+        if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisibleTo(dlg) and w.isEnabled():
+            stops.append(w)
+        w = w.nextInFocusChain()
+
+    expected_order = [
+        dlg._checks["acapella"],
+        dlg._checks["spotify"],
+        dlg._checks["tutorials"],
+        dlg._checks["requests"],
+        dlg.reset_btn,
+        dlg.show_all_btn,
+        dlg.apply_btn,
+    ]
+    assert stops == expected_order
+    for ctrl in stops:
+        name = ctrl.accessibleName() or (ctrl.text() if isinstance(ctrl, QAbstractButton) else "")
+        assert name.strip()
+
+    # Space toggles a checkbox
+    dlg._checks["tutorials"].setFocus()
+    QTest.keyClick(dlg._checks["tutorials"], Qt.Key.Key_Space)
+    assert dlg._checks["tutorials"].isChecked()
+
+    # Unchecking all disables the primary button ("Show these pages")
+    for cb in dlg._checks.values():
+        cb.setChecked(False)
+    assert not dlg.apply_btn.isEnabled()
+
+    # Reset to default re-checks every page and re-enables the primary button
+    dlg.reset_btn.click()
+    assert all(cb.isChecked() for cb in dlg._checks.values()) and dlg.apply_btn.isEnabled()
+
+    # Escape defaults to showing everything
+    dlg._checks["spotify"].setChecked(False)
+    QTest.keyClick(dlg, Qt.Key.Key_Escape)
+    assert dlg.selected_pages() == list(ALL_PAGE_KEYS)
+
+
+def test_choose_pages_button_updates_sidebar_and_persists(app, monkeypatch):
+    from djtoolkit.settings import Settings
+    from djtoolkit.ui.main_window import MainWindow
+    from djtoolkit.ui.page_selection_dialog import PageSelectionDialog
+
+    w = MainWindow()
+    w.show()
+    app.processEvents()
+    assert w.choose_pages_btn.text() == "Choose pages..."
+
+    monkeypatch.setattr(PageSelectionDialog, "exec", lambda self: 1)
+    monkeypatch.setattr(PageSelectionDialog, "selected_pages", lambda self: ["tutorials"])
+    w.choose_pages_btn.click()
+
+    assert Settings.load().visible_pages == ["tutorials"]
+    assert w.stack.currentIndex() == 2 and w._nav.button(2).isVisible()
+    assert not w._nav.button(0).isVisible()
+    w.close()
+
+
 def test_tutorials_tab_a11y(app):
     from djtoolkit.settings import Settings
     from djtoolkit.ui.tutorials_tab import TutorialsTab
