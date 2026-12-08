@@ -34,8 +34,11 @@ MP3 named `Name - 128bpm.ext`, with the BPM tagged.
 2. **Choose your music folder.** Every folder inside it becomes a playlist.
 3. **Preview changes** first. **Sync playlists** unlocks after a preview, because syncing removes tracks that are no
    longer in a folder. Changing any setting asks for a fresh preview. Your music files are never touched.
-4. Spotify limits how many searches a new app can make in a day. Keep *Spotify searches per run* around 150 until your
-   library is matched. Matches are remembered, and nothing is removed until matching is complete.
+4. Spotify limits how fast a new app can search, so DJ Toolkit looks up one new track every 5 seconds (about 85
+   minutes for 1000 tracks) and a large library is matched in batches (*Spotify searches per run*).
+   Leave DJ Toolkit open and it carries on by itself: it waits as long as Spotify asks, then matches again. Matches are
+   remembered, and nothing is removed until matching is complete. Matching again only previews; **Sync playlists**
+   is always your click.
 
 Coming from the old command-line tool? **More** has *Import the old tool's .env* and *Import the old tool's
 searches*, so tracks you matched before aren't searched again.

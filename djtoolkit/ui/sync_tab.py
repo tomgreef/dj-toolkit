@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -42,6 +42,17 @@ from .workers import SyncWorker
 SP = theme.SP
 
 
+RESUME_AFTER_LIMIT_S = 10  # pause between batches when only this run's search limit stopped matching
+RESUME_MARGIN_S = 3  # after a pause Spotify asked for, wait this much longer
+
+
+def clock(seconds: int) -> str:
+    """4:05, or 1:02:09 when it is an hour or more."""
+    h, rest = divmod(max(0, seconds), 3600)
+    m, sec = divmod(rest, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+
+
 class SyncTab(QWidget):
     openSetupGuide = Signal()
 
@@ -51,6 +62,11 @@ class SyncTab(QWidget):
         self.worker: SyncWorker | None = None
         self.summary: engine.SyncSummary | None = None
         self._previewed = False
+        self._resume_left = 0  # seconds until matching carries on by itself; 0 = not waiting
+        self._resume_note = ""
+        self._resume_timer = QTimer(self)
+        self._resume_timer.setInterval(1000)
+        self._resume_timer.timeout.connect(self._resume_tick)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -307,8 +323,9 @@ class SyncTab(QWidget):
             else "Preview first. Syncing removes tracks that are no longer in a folder."
         )
         self.guide_btn.setEnabled(not busy)
-        self.cancel_btn.setEnabled(busy)
-        self.cancel_btn.setVisible(busy)
+        waiting = self._resume_timer.isActive()
+        self.cancel_btn.setEnabled(busy or waiting)
+        self.cancel_btn.setVisible(busy or waiting)
         self.bar.setVisible(busy)
 
     # ----------------------------------------------------------- actions
@@ -387,7 +404,39 @@ class SyncTab(QWidget):
         box.exec()
         return box.clickedButton() is go
 
-    def _start(self, dry_run: bool) -> None:
+    # ------------------------------------------------- carrying on by itself
+    def _schedule_resume(self, seconds: int, note: str) -> None:
+        """Match again on its own after `seconds`, as a preview: this never starts a sync."""
+        self._resume_left = max(1, int(seconds))
+        self._resume_note = note
+        self._resume_timer.start()
+        self._show_countdown()
+        self._update_actions()
+
+    def _show_countdown(self) -> None:
+        self.run_status.setText(f"{self._resume_note} Matching again in {clock(self._resume_left)}. Cancel to stop.")
+
+    def _stop_resume(self) -> None:
+        self._resume_timer.stop()
+        self._resume_left = 0
+
+    def _resume_tick(self) -> None:
+        self._resume_left -= 1
+        if self._resume_left > 0:
+            self._show_countdown()
+            return
+        self._stop_resume()
+        if not Path(self.s.music_root).is_dir():
+            self.run_status.setText(
+                "Matching is paused: the music folder isn't here. Plug the drive in, then preview again."
+            )
+            self._update_actions()
+            return
+        self._log("Matching again.")
+        self._start(dry_run=True, resumed=True)
+
+    def _start(self, dry_run: bool, resumed: bool = False) -> None:
+        self._stop_resume()
         self._collect()
         if not self.s.client_id:
             QMessageBox.information(
@@ -404,7 +453,8 @@ class SyncTab(QWidget):
             return
         if not dry_run and not self._confirm_sync():
             return
-        self.log.clear()
+        if not resumed:
+            self.log.clear()
         self.summary = None
         self.table.setRowCount(0)
         self.stack.setCurrentIndex(0)
@@ -421,6 +471,12 @@ class SyncTab(QWidget):
         self.worker.start()
 
     def _cancel(self) -> None:
+        if self._resume_timer.isActive():
+            self._stop_resume()
+            self.run_status.setText("Stopped. Preview changes to carry on matching.")
+            self._log("Stopped waiting. Matching carries on when you preview again.")
+            self._update_actions()
+            return
         if self.worker:
             self.worker.cancel()
             self.cancel_btn.setEnabled(False)
@@ -448,21 +504,23 @@ class SyncTab(QWidget):
         self.summary = summary
         self.report_action.setEnabled(bool(summary.report_path))
         if summary.rate_limited_hours is not None:
+            wait = summary.retry_after_s or int(summary.rate_limited_hours * 3600) + RESUME_MARGIN_S
             msg = (
-                f"Spotify has paused this app for about {summary.rate_limited_hours} hours. "
-                "Your progress is saved. Try again after that, and don't retry before then."
+                f"Spotify asked this app to pause for about {summary.rate_limited_hours} hours. "
+                "Your progress is saved. Leave DJ Toolkit open and matching carries on by itself."
             )
-            self.run_status.setText(msg)
             self._log(msg)
-            QMessageBox.warning(self, "Spotify needs a break", msg)
             self._update_actions()
+            self._schedule_resume(wait, "Spotify asked this app to pause.")
             return
         if summary.incomplete:
-            self.run_status.setText(
-                f"Matched part of your library. {summary.deferred} track(s) wait for tomorrow's "
-                "Spotify quota. Run it again later to carry on."
-            )
-        elif not summary.plans:
+            self._log(f"Matching again in {clock(RESUME_AFTER_LIMIT_S)}.")
+            self._previewed = False
+            self._fill_table(summary)
+            self._update_actions()
+            self._schedule_resume(RESUME_AFTER_LIMIT_S, f"Matched part of your library. {summary.deferred} left.")
+            return
+        if not summary.plans:
             self.run_status.setText("No tracks found in that folder. Check the music folder.")
         else:
             add = sum(len(p.to_add) for p in summary.plans)
@@ -472,7 +530,7 @@ class SyncTab(QWidget):
                 if dry_run
                 else f"Synced {len(summary.plans)} playlists: {add} added, {rem} removed."
             )
-        self._previewed = dry_run and bool(summary.plans) and not summary.incomplete
+        self._previewed = dry_run and bool(summary.plans)
         self._fill_table(summary)
         self._update_actions()
 

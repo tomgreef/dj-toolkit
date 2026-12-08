@@ -5,6 +5,42 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ## [Unreleased]
 
+### Fixed
+
+- On the Requests page, a screen reader now names the ideas list instead of calling it a scroll area, and a ring
+  shows where Tab has got to while the list has focus. Tab also walks down the page as it reads: the list, then each
+  Vote, then **See every idea on GitHub**.
+
+## [0.1.6] - 2026-12-04
+
+### Changed
+
+- Spotify sync carries on matching by itself while the app is open. When Spotify asks the app to wait, it waits that
+  long plus a few seconds, shows a countdown, and matches again, so a big library no longer needs a click every time.
+  It only previews: **Sync playlists** is still yours to press. Cancel stops the waiting.
+- Spotify sync now searches one new track every 5 seconds, the way a person would, so a long run doesn't run into
+  Spotify's limit. A library of 1000 new tracks takes about 85 minutes; tracks matched before are free.
+- The software from other people inside the app is updated to newer versions.
+
+## [0.1.5] - 2026-11-29
+
+### Changed
+
+- The software from other people inside the app is updated to newer versions, including the parts that analyse the
+  tempo of a track. Nothing in how you use the app changes.
+
+## [0.1.4] - 2026-11-15
+
+### Changed
+
+- The software from other people inside the app is updated to newer versions, including the part that writes MP3
+  files. Nothing in how you use the app changes.
+
+### Fixed
+
+- On the Tutorials page, a screen reader now says "Posts area" for the posts under a tutorial, and a ring shows when
+  Tab has reached them, in Booth and Daylight. Thanks to @lijin68.
+
 ## [0.1.3] - 2026-11-01
 
 ### Added

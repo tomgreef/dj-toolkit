@@ -11,14 +11,10 @@ from pathlib import Path
 
 from ..settings import Settings, app_dir
 from . import auth
-from .client import RateLimitError, SpotifyClient
+from .client import Cancelled, RateLimitError, SpotifyClient
 from .match import match_track
 from .scan import scan_library
 from .types import MatchResult, SyncPlan
-
-
-class Cancelled(Exception):
-    pass
 
 
 @dataclass
@@ -32,6 +28,7 @@ class SyncSummary:
     applied: bool = False
     incomplete: bool = False
     rate_limited_hours: float | None = None
+    retry_after_s: int | None = None  # how long Spotify asked us to wait, with our margin
 
 
 def write_report(results: list[MatchResult]) -> Path | None:
@@ -105,12 +102,22 @@ def run_sync(
     check()
 
     token = auth.get_access_token(settings, log, cancelled)
-    client = SpotifyClient(token, settings.request_interval_ms, notify=log)
+    client = SpotifyClient(
+        token,
+        settings.request_interval_ms,
+        settings.search_interval_ms,
+        notify=log,
+        cancelled=cancelled,
+    )
     limit = settings.search_limit
     client.set_search_budget(limit if limit > 0 else float("inf"))
     me = client.me()
     if limit > 0:
         log(f"Search budget: {limit} fresh lookups this run (cached tracks are free).")
+    if settings.search_interval_ms > 0:
+        log(
+            f"Searching one track every {settings.search_interval_ms / 1000:g} seconds, so Spotify never needs to slow us down."
+        )
     log(f"Matching against the Spotify catalog… ({client.cache_size} searches cached)")
 
     done = 0
@@ -132,6 +139,7 @@ def run_sync(
     except RateLimitError as e:
         client.save_cache()
         summary.rate_limited_hours = round(e.retry_after_s / 3600, 1)
+        summary.retry_after_s = e.retry_after_s
         return summary
     finally:
         client.save_cache()
@@ -150,8 +158,8 @@ def run_sync(
     if summary.deferred:
         summary.incomplete = True
         log(
-            f"Matching is incomplete: {summary.deferred} track(s) not yet looked up (daily quota). "
-            "Progress is cached. Re-run later; sync is skipped until matching finishes."
+            f"Matching is incomplete: {summary.deferred} track(s) not looked up yet (this run's search limit). "
+            "Progress is saved. Sync waits until every track is matched."
         )
         return summary
 

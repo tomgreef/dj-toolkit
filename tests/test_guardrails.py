@@ -164,7 +164,6 @@ KNOWN_COPY_DEBT = {
     ("djtoolkit/spotify/auth.py", "Saved login expired; re-authorizing."),
     ("djtoolkit/spotify/engine.py", " fresh lookups this run (cached tracks are free)."),
     ("djtoolkit/spotify/engine.py", " searches cached)"),
-    ("djtoolkit/spotify/engine.py", "Progress is cached."),
     ("djtoolkit/spotify/engine.py", "Dry run complete. No changes made."),
 }
 

@@ -411,16 +411,19 @@ def test_a_disabled_menu_entry_looks_disabled(app):
 
 
 # ------------------------------------------- the Spotify page, by keyboard and screen reader
-def _tab_stops(page):
+def _tab_stops(page, first):
     """What Tab stops on, in order: walk the page's focus chain once, from its first control."""
     from PySide6.QtCore import Qt
 
-    stops, seen, w = [], set(), page.guide_btn
-    while w is not None and id(w) not in seen:
-        seen.add(id(w))
+    stops, seen, w = [], set(), first
+    while w is not None and w not in seen:
+        # Keep the widget, never its id(): Python gives a freed wrapper's id() to the next one, so with PySide6 6.12.1
+        # the walk looked finished part of the way round and the rest of the page went unchecked.
+        seen.add(w)
         if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisibleTo(page) and w.isEnabled():
             stops.append(w)
         w = w.nextInFocusChain()
+    assert w is first, "the walk ended before it came back round to the first control"
     return stops
 
 
@@ -434,7 +437,7 @@ def test_every_tab_stop_on_the_spotify_page_has_a_name_a_screen_reader_can_say(a
     t.stack.setCurrentIndex(1)  # the preview table, which a preview puts on show
     labelled = {lab.buddy(): lab.text() for lab in t.findChildren(QLabel) if lab.buddy() is not None}
     nameless = []
-    for w in _tab_stops(t):
+    for w in _tab_stops(t, t.guide_btn):
         if w.objectName() == "qt_spinbox_lineedit":  # the editor inside a spin box: the box itself carries the name
             continue
         name = w.accessibleName() or (w.text() if isinstance(w, QAbstractButton) else "") or labelled.get(w, "")
@@ -451,7 +454,7 @@ def test_tab_goes_down_the_spotify_page_and_reaches_the_preview(app):
 
     t = SyncTab(Settings())
     t.stack.setCurrentIndex(1)
-    stops = _tab_stops(t)
+    stops = _tab_stops(t, t.guide_btn)
     browse = next(b for b in t.findChildren(QPushButton) if b.text().startswith("Browse"))
     i = stops.index(t.root_edit)
     assert stops[i + 1] is browse and stops[i + 2] is t.ignore_edit  # Browse follows the folder it browses for
@@ -492,3 +495,120 @@ def test_the_preview_table_shows_where_you_are_in_both_themes(app):
         assert [i.row() for i in t.table.selectedIndexes()].count(1) == t.table.columnCount()  # the whole row
         t.close()
     theme.apply(app, "dark", theme.DEFAULT_ACCENT)
+
+
+def test_tutorials_tab_a11y(app):
+    from djtoolkit.settings import Settings
+    from djtoolkit.ui.tutorials_tab import TutorialsTab
+
+    t = TutorialsTab(settings=Settings())
+
+    assert t.list.accessibleName() == "Tutorials"
+    assert t.kind.accessibleName() == "Type of post"
+    assert t.text.accessibleName() == "Your post"
+    assert t.scroll.accessibleName() == "Posts area"  # without it, a screen reader has nothing to say here
+
+    stops = _tab_stops(t, t.list)  # the Tutorials page starts at its list of tutorials
+    assert t.list in stops and t.scroll in stops and t.kind in stops and t.text in stops
+    # Tab goes from the list to the posts (that is how the keyboard scrolls them), then to the post form
+    assert stops.index(t.scroll) == stops.index(t.list) + 1
+    assert stops.index(t.kind) == stops.index(t.scroll) + 1 and stops.index(t.text) == stops.index(t.kind) + 1
+
+
+def test_the_posts_area_shows_where_you_are_in_both_themes(app):
+    """Tab reaches the posts so the keyboard can scroll them: a ring has to say so, in Booth and Daylight."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor
+
+    from djtoolkit.settings import Settings
+    from djtoolkit.ui.tutorials_tab import TutorialsTab
+
+    for mode in ("dark", "light"):
+        theme.apply(app, mode)
+        t = TutorialsTab(settings=Settings())
+        t.resize(900, 700)
+        t.show()
+        edge = (1, t.scroll.height() // 2)  # inside the ring's 2 px, halfway down the left side
+        t.list.setFocus(Qt.FocusReason.TabFocusReason)
+        app.processEvents()
+        assert t.scroll.grab().toImage().pixelColor(*edge) != QColor(theme.P.link), mode  # no ring while elsewhere
+        t.scroll.setFocus(Qt.FocusReason.TabFocusReason)
+        app.processEvents()
+        assert t.scroll.hasFocus()
+        assert t.scroll.grab().toImage().pixelColor(*edge) == QColor(theme.P.link), mode
+        t.close()
+    theme.apply(app, "dark", theme.DEFAULT_ACCENT)
+
+
+# ------------------------------------------------ matching carries on by itself
+def test_matching_carries_on_by_itself_as_a_preview_and_cancel_stops_it(app, tmp_path):
+    from djtoolkit.settings import Settings
+    from djtoolkit.spotify import engine
+    from djtoolkit.ui.sync_tab import RESUME_AFTER_LIMIT_S, SyncTab
+
+    t = SyncTab(Settings())
+    t.s.music_root = str(tmp_path)
+    started = []
+    t._start = lambda dry_run, resumed=False: started.append((dry_run, resumed))
+
+    t._finished(
+        engine.SyncSummary(tracks=10, matched=4, deferred=6, incomplete=True), dry_run=False
+    )  # the user pressed Sync
+    assert t._resume_timer.isActive()
+    assert "Matching again in" in t.run_status.text() and "6 left" in t.run_status.text()
+    assert not t.sync_btn.isEnabled()  # never starts a sync, and doesn't unlock one
+    assert not t.cancel_btn.isHidden() and t.cancel_btn.isEnabled()
+
+    t._resume_left = RESUME_AFTER_LIMIT_S
+    for _ in range(RESUME_AFTER_LIMIT_S):
+        t._resume_tick()
+    assert started == [(True, True)]  # a preview, never a sync
+    assert not t._resume_timer.isActive()
+
+    t._finished(engine.SyncSummary(tracks=10, matched=4, deferred=6, incomplete=True), dry_run=True)
+    t._cancel()
+    assert not t._resume_timer.isActive() and "Stopped" in t.run_status.text()
+    assert t.cancel_btn.isHidden()
+
+
+def test_a_pause_from_spotify_waits_that_long_and_carries_on(app):
+    from djtoolkit.settings import Settings
+    from djtoolkit.spotify import engine
+    from djtoolkit.ui.sync_tab import SyncTab, clock
+
+    t = SyncTab(Settings())
+    t._finished(engine.SyncSummary(rate_limited_hours=2.0, retry_after_s=7203), dry_run=True)
+    assert t._resume_left == 7203 and "2:00:03" in t.run_status.text()
+    t._cancel()
+    assert clock(65) == "1:05" and clock(3725) == "1:02:05"
+
+
+# ----------------------------------------------------------- the Requests page, by keyboard
+def test_requests_tab_a11y(app):
+    from djtoolkit.feedback import Idea
+    from djtoolkit.ui.requests_tab import RequestsTab
+
+    # A dummy fetch, so the test never reaches GitHub. Two ideas, so the rows' Vote buttons are there to walk.
+    ideas = [
+        Idea(1, "Detect the key of an acapella", 12, ""),
+        Idea(2, "A gig-ready check for your USB", 9, ""),
+    ]
+    t = RequestsTab(fetch=lambda: ideas)
+    t.load_now()
+
+    assert t.scroll.accessibleName() == "Ideas list"
+    assert t.scroll.objectName() == "posts"  # the theme draws the focus ring on QScrollArea#posts
+    assert t.status.accessibleName() == "Status"
+
+    stops = _tab_stops(t, t.suggest_btn)
+    votes = [w for w in stops if w.accessibleName().startswith("Vote for ")]
+    assert len(votes) == len(ideas), "every row's Vote button should be a tab stop"
+    # Tab goes down the page: the two ways to send something, then the list, then its votes, then "See every idea"
+    assert (
+        stops.index(t.suggest_btn)
+        < stops.index(t.bug_btn)
+        < stops.index(t.scroll)
+        < stops.index(votes[0])
+        < stops.index(votes[-1])
+        < stops.index(t.all_btn)
+    )
