@@ -364,11 +364,14 @@ def _tab_stops(page, first):
     from PySide6.QtCore import Qt
 
     stops, seen, w = [], set(), first
-    while w is not None and id(w) not in seen:
-        seen.add(id(w))
+    while w is not None and w not in seen:
+        # Keep the widget, never its id(): Python gives a freed wrapper's id() to the next one, so with PySide6 6.12.1
+        # the walk looked finished part of the way round and the rest of the page went unchecked.
+        seen.add(w)
         if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisibleTo(page) and w.isEnabled():
             stops.append(w)
         w = w.nextInFocusChain()
+    assert w is first, "the walk ended before it came back round to the first control"
     return stops
 
 
