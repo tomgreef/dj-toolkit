@@ -6,6 +6,27 @@ Format: what was asked → what we did → why → what is still open.
 
 ---
 
+## 2026-12-28: Dependabot leaves librosa 1.1 alone while the app is on Python 3.12
+
+**Owner request.** Get the stuck dependency updates through.
+
+**What we did.** `.github/dependabot.yml` ignores librosa 1.1 and later.
+
+**Why.** librosa 1.1.0 needs Python 3.13, so one package failed the whole grouped Python update.
+
+**Still open.** Moving to Python 3.13; remove the line then. Until then Dependabot proposes no librosa 1.1 update,
+security ones included.
+
+## 2026-12-08: Patch releases wait seven days too
+
+**Owner request.** Keep the updates moving: the grouped GitHub Actions update was stuck.
+
+**What we did.** In `.github/dependabot.yml`, a Python or website patch release now waits seven days before Dependabot
+proposes it, not three.
+
+**Why.** The newer workflow checker (zizmor) fails a cooldown shorter than seven days, and its job is required. A
+longer wait is the stricter choice, and security updates don't wait either way.
+
 ## 2026-12-08: Choosing which pages the sidebar shows, step one of three
 
 **Owner request.** A DJ who only wants acapellas shouldn't have to see everything else (#128). The owner approved
