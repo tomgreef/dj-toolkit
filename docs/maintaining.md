@@ -31,6 +31,10 @@ A check that only warns gets ignored, so none of these does: a problem is fixed 
 
 The Scorecard code-review score (changesets approved by someone other than their author) follows from the first point.
 
+**`pull_request_target` has to be allowed.** GitHub blocks it by default in public repositories since 2 December 2026.
+*Dependency guard*, *Pull request assignment* and *Pull Request Labeler* use it, so the repository's Actions policy
+must allow those three. Without it, **Dependency files** never reports and no pull request can merge.
+
 **Renaming a CI job?** The first ruleset waits for the old name and blocks every pull request. Update the ruleset in
 the same change.
 

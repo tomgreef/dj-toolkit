@@ -20,7 +20,11 @@ updates:
       default-days: 7
       semver-major-days: 14
       semver-minor-days: 7
-      semver-patch-days: 3
+      semver-patch-days: 7
+    ignore:
+      # librosa 1.1 needs Python 3.13, and the app is on 3.12. Remove this when the app moves to 3.13.
+      - dependency-name: librosa
+        versions: [">=1.1"]
     groups:
       python:
         patterns: ["*"]
@@ -35,7 +39,7 @@ updates:
       default-days: 7
       semver-major-days: 14
       semver-minor-days: 7
-      semver-patch-days: 3
+      semver-patch-days: 7
     groups:
       website:
         patterns: ["*"]
