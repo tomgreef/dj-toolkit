@@ -4,8 +4,6 @@ Newest first. **Append here whenever the owner gives feedback or a design decisi
 (or an open-source contributor) has no memory of the conversation; this file is the memory.
 Format: what was asked → what we did → why → what is still open.
 
----
-
 ## 2026-12-31: Choosing which pages the sidebar shows, step two of three
 
 **Owner request.** Let DJs change which pages they see whenever they want (#128).
@@ -16,6 +14,8 @@ once at least one page is checked. **Show everything** or Escape brings all four
 **Why.** The button stays in the sidebar even when Spotify sync is hidden, so DJs can always find it again.
 
 **Still open.** Ask on the first launch of a new install (#199).
+
+---
 
 ## 2026-12-08: Choosing which pages the sidebar shows, step one of three
 
