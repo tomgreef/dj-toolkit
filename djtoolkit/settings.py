@@ -62,7 +62,6 @@ class Settings:
     last_tutorial: str = ""
     window: str = ""  # base64 Qt geometry
 
-    visible_pages: list[str] = field(default_factory=lambda: ["acapella", "spotify", "tutorials", "requests"])
     first_run: bool = field(default=False, repr=False)
 
     visible_pages: list[str] = field(default_factory=lambda: list(ALL_PAGE_KEYS))

@@ -20,8 +20,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ["DJTOOLKIT_HOME"] = tempfile.mkdtemp(prefix="djtoolkit-screens-")  # before djtoolkit reads any settings
@@ -30,6 +28,7 @@ import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 from PySide6.QtCore import QSize, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage  # noqa: E402
+from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 from djtoolkit.audio import core  # noqa: E402
 from djtoolkit.feedback import Idea  # noqa: E402

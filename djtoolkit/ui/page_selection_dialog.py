@@ -40,7 +40,7 @@ class PageSelectionDialog(QDialog):
 
         title = QLabel("Page selection")
         title.setObjectName("h2")
-        sub = QLabel("Choose which pages appear in the sidebar. Change this anytime from Choose pages...")
+        sub = QLabel("Choose which pages appear in the sidebar. Change this anytime from Choose pages…")
         sub.setObjectName("sub")
         sub.setWordWrap(True)
         outer.addWidget(title)

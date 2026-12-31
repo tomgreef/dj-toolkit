@@ -6,6 +6,17 @@ Format: what was asked → what we did → why → what is still open.
 
 ---
 
+## 2026-12-31: Choosing which pages the sidebar shows, step two of three
+
+**Owner request.** Let DJs change which pages they see whenever they want (#128).
+
+**What we did.** **Choose pages…** opens a checklist under Appearance. **Show these pages** saves the selection
+once at least one page is checked. **Show everything** or Escape brings all four pages back.
+
+**Why.** The button stays in the sidebar even when Spotify sync is hidden, so DJs can always find it again.
+
+**Still open.** Ask on the first launch of a new install (#199).
+
 ## 2026-12-08: Choosing which pages the sidebar shows, step one of three
 
 **Owner request.** A DJ who only wants acapellas shouldn't have to see everything else (#128). The owner approved
