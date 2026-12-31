@@ -123,11 +123,11 @@ class MainWindow(QMainWindow):
         self.accents.changed.connect(self.set_accent)
         sl.addWidget(self.accents)
 
-        self.choose_pages_btn = QPushButton("Choose pages...")
+        self.choose_pages_btn = QPushButton("Choose pages…")
         self.choose_pages_btn.setObjectName("ghost")
         self.choose_pages_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.choose_pages_btn.setToolTip("Choose which pages appear in the sidebar")
-        self.choose_pages_btn.setAccessibleName("Choose pages...")
+        self.choose_pages_btn.setAccessibleName("Choose pages…")
         self.choose_pages_btn.clicked.connect(self.open_page_selection)
         sl.addWidget(self.choose_pages_btn)
 

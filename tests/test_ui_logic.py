@@ -560,7 +560,8 @@ def test_choose_pages_button_updates_sidebar_and_persists(app, monkeypatch):
     w = MainWindow()
     w.show()
     app.processEvents()
-    assert w.choose_pages_btn.text() == "Choose pages..."
+    assert w.choose_pages_btn.text() == "Choose pages…"
+    assert w.choose_pages_btn.accessibleName() == w.choose_pages_btn.text()
 
     monkeypatch.setattr(PageSelectionDialog, "exec", lambda self: 1)
     monkeypatch.setattr(PageSelectionDialog, "selected_pages", lambda self: ["tutorials"])

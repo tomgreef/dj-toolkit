@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ## [Unreleased]
 
+### Added
+
+- Use **Choose pages…** under Appearance to hide sidebar pages or bring them back.
+
 ### Fixed
 
 - On the Requests page, a screen reader now names the ideas list instead of calling it a scroll area, and a ring
