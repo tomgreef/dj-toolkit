@@ -5,10 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Added
 
 - On first launch, choose which pages to show in the sidebar. Existing installs keep their saved choices.
 - Use **Choose pages…** under Appearance to hide sidebar pages or bring them back.
+
+### Changed
+
+- The software from other people inside the app is updated to newer versions, including the part that writes MP3
+  files. Nothing in how you use the app changes.
 
 ### Fixed
 
