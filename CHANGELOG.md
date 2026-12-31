@@ -7,6 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/). Each release's s
 
 ### Added
 
+- On first launch, choose which pages to show in the sidebar. Existing installs keep their saved choices.
 - Use **Choose pages…** under Appearance to hide sidebar pages or bring them back.
 
 ### Fixed

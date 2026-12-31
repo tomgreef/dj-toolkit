@@ -6,6 +6,15 @@ Format: what was asked → what we did → why → what is still open.
 
 ---
 
+## 2026-12-31: Choosing which pages the sidebar shows, step three of three
+
+**Owner request.** Ask DJs to choose pages on their first launch only (#128).
+
+**What we did.** After the main window opens, the app uses the first-run flag from `Settings.load()` to decide
+whether to show **Choose pages…**. The dialog saves the selection for the next launch.
+
+**Why.** Existing users keep their choices. Reading settings once also keeps startup and the sidebar in agreement.
+
 ## 2026-12-31: Choosing which pages the sidebar shows, step two of three
 
 **Owner request.** Let DJs change which pages they see whenever they want (#128).

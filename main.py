@@ -1,4 +1,3 @@
-import json
 import os
 import sys
 import tempfile
@@ -6,20 +5,6 @@ import tempfile
 if getattr(sys, "frozen", False):
     # The tempo analysis compiles with numba, which needs a writable cache folder; the app bundle isn't one.
     os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(tempfile.gettempdir(), "djtoolkit-numba"))
-
-
-def _is_new_install() -> bool:
-    """True when there is no existing settings file with saved values yet."""
-    from djtoolkit.settings import Settings
-
-    path = Settings.path()
-    if not path.is_file():
-        return True
-    try:
-        raw = json.loads(path.read_text("utf8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(raw, dict) and len(raw) == 0
 
 
 def main() -> int:
@@ -32,10 +17,9 @@ def main() -> int:
 
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("DJ Toolkit")
-    new_install = _is_new_install()
     win = MainWindow()  # applies the saved theme
     win.show()
-    if new_install:
+    if win.settings.first_run:
         win.open_page_selection()
     return app.exec()
 
