@@ -510,14 +510,6 @@ def test_page_selection_dialog_keyboard_and_screen_reader(app):
     dlg.show()
     app.processEvents()
 
-    # Every checkbox and action button in the Tab chain has a spoken name
-    stops, seen, w = [], set(), dlg._checks["acapella"]
-    while w is not None and id(w) not in seen:
-        seen.add(id(w))
-        if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisibleTo(dlg) and w.isEnabled():
-            stops.append(w)
-        w = w.nextInFocusChain()
-
     expected_order = [
         dlg._checks["acapella"],
         dlg._checks["spotify"],
@@ -527,6 +519,8 @@ def test_page_selection_dialog_keyboard_and_screen_reader(app):
         dlg.show_all_btn,
         dlg.apply_btn,
     ]
+    # Every checkbox and action button in the Tab chain has a spoken name
+    stops = _tab_stops(dlg, dlg._checks["acapella"])
     assert stops == expected_order
     for ctrl in stops:
         name = ctrl.accessibleName() or (ctrl.text() if isinstance(ctrl, QAbstractButton) else "")
@@ -545,6 +539,14 @@ def test_page_selection_dialog_keyboard_and_screen_reader(app):
     # Reset to default re-checks every page and re-enables the primary button
     dlg.reset_btn.click()
     assert all(cb.isChecked() for cb in dlg._checks.values()) and dlg.apply_btn.isEnabled()
+
+    # Enter picks the main button, which keeps only the checked pages
+    dlg._checks["spotify"].setChecked(False)
+    dlg.show()
+    dlg._checks["acapella"].setFocus()
+    QTest.keyClick(dlg._checks["acapella"], Qt.Key.Key_Return)
+    assert dlg.selected_pages() == ["acapella", "tutorials", "requests"]
+    dlg.show()
 
     # Escape defaults to showing everything
     dlg._checks["spotify"].setChecked(False)
