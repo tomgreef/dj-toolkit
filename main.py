@@ -15,10 +15,12 @@ def main() -> int:
 
     from djtoolkit.ui.main_window import MainWindow
 
-    app = QApplication(sys.argv)
+    app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("DJ Toolkit")
     win = MainWindow()  # applies the saved theme
     win.show()
+    if win.settings.first_run:
+        win.open_page_selection()
     return app.exec()
 
 

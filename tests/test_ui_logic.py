@@ -510,14 +510,6 @@ def test_page_selection_dialog_keyboard_and_screen_reader(app):
     dlg.show()
     app.processEvents()
 
-    # Every checkbox and action button in the Tab chain has a spoken name
-    stops, seen, w = [], set(), dlg._checks["acapella"]
-    while w is not None and id(w) not in seen:
-        seen.add(id(w))
-        if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisibleTo(dlg) and w.isEnabled():
-            stops.append(w)
-        w = w.nextInFocusChain()
-
     expected_order = [
         dlg._checks["acapella"],
         dlg._checks["spotify"],
@@ -527,6 +519,8 @@ def test_page_selection_dialog_keyboard_and_screen_reader(app):
         dlg.show_all_btn,
         dlg.apply_btn,
     ]
+    # Every checkbox and action button in the Tab chain has a spoken name
+    stops = _tab_stops(dlg, dlg._checks["acapella"])
     assert stops == expected_order
     for ctrl in stops:
         name = ctrl.accessibleName() or (ctrl.text() if isinstance(ctrl, QAbstractButton) else "")
@@ -545,6 +539,14 @@ def test_page_selection_dialog_keyboard_and_screen_reader(app):
     # Reset to default re-checks every page and re-enables the primary button
     dlg.reset_btn.click()
     assert all(cb.isChecked() for cb in dlg._checks.values()) and dlg.apply_btn.isEnabled()
+
+    # Enter picks the main button, which keeps only the checked pages
+    dlg._checks["spotify"].setChecked(False)
+    dlg.show()
+    dlg._checks["acapella"].setFocus()
+    QTest.keyClick(dlg._checks["acapella"], Qt.Key.Key_Return)
+    assert dlg.selected_pages() == ["acapella", "tutorials", "requests"]
+    dlg.show()
 
     # Escape defaults to showing everything
     dlg._checks["spotify"].setChecked(False)
@@ -571,6 +573,38 @@ def test_choose_pages_button_updates_sidebar_and_persists(app, monkeypatch):
     assert w.stack.currentIndex() == 2 and w._nav.button(2).isVisible()
     assert not w._nav.button(0).isVisible()
     w.close()
+
+
+def test_first_run_prompt_opens_only_on_new_installs(app, tmp_path, monkeypatch):
+    import sys
+
+    from PySide6.QtWidgets import QApplication
+
+    import main as entry
+    from djtoolkit.settings import Settings
+    from djtoolkit.ui.page_selection_dialog import PageSelectionDialog
+
+    monkeypatch.setenv("DJTOOLKIT_HOME", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["main.py"])
+    monkeypatch.setattr(QApplication, "exec", lambda self: 0)
+
+    prompted = []
+
+    def fake_exec(self):
+        prompted.append(True)
+        return 1
+
+    monkeypatch.setattr(PageSelectionDialog, "exec", fake_exec)
+    monkeypatch.setattr(PageSelectionDialog, "selected_pages", lambda self: ["acapella", "tutorials"])
+
+    # 1. Fresh install (no settings.json yet): prompts once and saves selection
+    assert entry.main() == 0
+    assert len(prompted) == 1
+    assert Settings.load().visible_pages == ["acapella", "tutorials"]
+
+    # 2. Existing install (settings.json already has saved values): skips prompt
+    assert entry.main() == 0
+    assert len(prompted) == 1
 
 
 def test_tutorials_tab_a11y(app):
